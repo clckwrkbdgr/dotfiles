@@ -41,27 +41,27 @@
 			"homepageURL": "https://github.com/gorhill/uBlock#ublock-origin",
 			"id": "uBlock0@raymondhill.net",
 			"name": "uBlock Origin",
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5282683/ublock_origin-1.76.6.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi",
 			"type": "extension",
-			"version": "1.76.6"
+			"version": "1.77.4"
 		},
 		{
 			"amoListingURL": "https://addons.mozilla.org/en-US/firefox/addon/noscript/",
 			"homepageURL": "https://noscript.net",
 			"id": "{73a6fe31-595d-460b-a920-fcc0f8843232}",
 			"name": "NoScript Security Suite",
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5229642/noscript-13.6.38.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5293695/noscript-13.6.39.xpi",
 			"type": "extension",
-			"version": "13.6.38"
+			"version": "13.6.39"
 		},
 		{
 			"amoListingURL": "https://addons.mozilla.org/en-US/firefox/addon/styl-us/",
 			"homepageURL": "https://add0n.com/stylus.html",
 			"id": "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}",
 			"name": "Stylus",
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5257053/styl_us-2.4.18.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5307848/styl_us-2.4.19.xpi",
 			"type": "extension",
-			"version": "2.4.18"
+			"version": "2.4.19"
 		},
 		{
 			"amoListingURL": "https://addons.mozilla.org/en-US/firefox/addon/request-blocker-we/",

@@ -411,12 +411,12 @@
 			],
 			"skinnable": false,
 			"softDisabled": false,
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5282683/ublock_origin-1.76.6.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi",
 			"strictCompatibility": true,
 			"syncGUID": "{6bc367d7-c4b8-4acf-ae02-eff3661f70ba}",
 			"type": "extension",
 			"userDisabled": false,
-			"version": "1.76.6",
+			"version": "1.77.4",
 			"visible": true
 		},
 		{
@@ -448,12 +448,12 @@
 			],
 			"skinnable": false,
 			"softDisabled": false,
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5229642/noscript-13.6.38.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5293695/noscript-13.6.39.xpi",
 			"strictCompatibility": true,
 			"syncGUID": "{2de90fae-7015-4c61-b51d-97eb5d3eedbd}",
 			"type": "extension",
 			"userDisabled": false,
-			"version": "13.6.38",
+			"version": "13.6.39",
 			"visible": true
 		},
 		{
@@ -485,12 +485,12 @@
 			],
 			"skinnable": false,
 			"softDisabled": false,
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5257053/styl_us-2.4.18.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5307848/styl_us-2.4.19.xpi",
 			"strictCompatibility": true,
 			"syncGUID": "{cbc3ee05-251f-4f70-9871-23c9ae87b656}",
 			"type": "extension",
 			"userDisabled": false,
-			"version": "2.4.18",
+			"version": "2.4.19",
 			"visible": true
 		},
 		{
