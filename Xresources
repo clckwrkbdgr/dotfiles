@@ -38,6 +38,9 @@ URxvt.perl-ext-common: selection-to-clipboard
 URxvt*urgentOnBell: true
 URxvt*visualBell: true
 
+! Recognizing Ctrl+Enter as distinct combination, separate from just Enter.
+URxvt.keysym.Control-Return: string:\033[13;5u
+
 ! XXkb does not use Xresources it seems; these lines should be put to /etc/X11/app-defaults/XXkb
 XXkb.mainwindow.type:  tray
 XXkb.mainwindow.enable: no
