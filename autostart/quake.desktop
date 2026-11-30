@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=QuakeTerm
+Exec=fix_lc quakestyle quake_xterm bash '$XDG_CONFIG_HOME/lib/desktop.bash' start-main-quake-terminal
+Terminal=false
+Type=Application
+Icon=Terminal
+StartupNotify=true

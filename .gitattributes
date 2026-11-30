@@ -75,6 +75,8 @@ moc/** caps=home
 naev/* caps=home
 mplayer/* caps=home
 klavaro/* caps=home
+autostart/firefox.desktop caps=home
+autostart/quake.desktop caps=home
 autostart/im-launch.desktop caps=home
 autostart/dropbox.desktop caps=home
 QtProject.conf caps=home
@@ -82,6 +84,7 @@ QtProject/Designer.conf caps=home
 QtProject/Linguist.conf caps=home
 mimeapps.list caps=home
 setup.d/30.resume-mocp-last-track.py caps=home
+setup.d/20.stop-ibus.py caps=home
 
 bin/audiostreaming caps=home
 bin/backlight_off caps=home
