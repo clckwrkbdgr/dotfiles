@@ -12,5 +12,11 @@ context = clckwrkbdgr.jobsequence.context.init(
 		skip_platforms='Windows',
 		script_rootdir=Path.home(),
 		)
+import subprocess
+from clckwrkbdgr import pyshell
+if not pyshell.which('ibus'):
+	context.done()
+if 0 != subprocess.call(['pgrep', 'ibus'], stdout=subprocess.DEVNULL):
+	context.done()
 context | subprocess.call(['ibus', 'exit'])
 context.done()
