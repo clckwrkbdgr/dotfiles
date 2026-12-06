@@ -21,8 +21,15 @@ def fix_last_track(): # pragma: no cover -- TODO
 	if not playlist.exists():
 		return
 
-	last_track, number = last_track.read_text().splitlines()
-	number = int(number)
+	try:
+		last_track, number = last_track.read_text().splitlines()
+		submitted = False
+	except:
+		last_track, number, submitted = last_track.read_text().splitlines()
+		assert submitted == 'submitted'
+	number = int(number) # Index of the next track in the playlist.
+	if not submitted:
+		number -= 1 # ...or the current one, if not submitted yet.
 
 	lines = playlist.read_text().splitlines()
 	# Because MOCP does not allow selecting a specific item on the playlist,
