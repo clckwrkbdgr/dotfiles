@@ -8,7 +8,6 @@ import logging
 Log = logging.getLogger('rogue')
 from clckwrkbdgr.math import Point, Size, Rect, Direction
 from clckwrkbdgr.math.grid import Matrix
-from clckwrkbdgr.tui import Key, Mode, Keymapping
 from clckwrkbdgr import xdg
 import clckwrkbdgr.text
 import src.engine.ui
@@ -147,12 +146,9 @@ class TkUI(object):
 			self._cursor = None
 		return None
 
-_MainKeys = Keymapping()
 class MainGame(object):
 	""" Main game mode: map, status line/panel, messages.
 	"""
-	Keys = _MainKeys
-	KEYMAPPING = _MainKeys
 	INDICATORS = [
 			((62, 0), HUD.Depth),
 			((62, 1), HUD.Pos),

@@ -2,10 +2,177 @@ import string
 import logging
 Log = logging.getLogger('rogue')
 from collections import namedtuple
-from clckwrkbdgr import utils
+from contextlib import contextmanager
+from clckwrkbdgr import text
 from clckwrkbdgr.math import Point, Direction, Rect, Size
-import clckwrkbdgr.tui
+from clckwrkbdgr.math.grid import Matrix
+from rich.text import Text
+from textual.app import App
+from textual.binding import Binding
+from textual.screen import ModalScreen, Screen
+from textual.widgets import Static
 from ._base import Events
+
+ESCAPE = '\x1b'
+
+def game_binding(key, command, description='', key_display=None, *args):
+	parameters = (key, command) + args
+	return Binding(key, 'game({0})'.format(', '.join(repr(value) for value in parameters)),
+			description, key_display=key_display, priority=True)
+
+class GameScreenMixin(object):
+	TRANSPARENT = False
+	SCREEN_CLASSES = 'game-screen'
+	def __init__(self):
+		super(GameScreenMixin, self).__init__(classes=self.SCREEN_CLASSES)
+		self._ready = False
+	def compose(self):
+		yield Static('', id='screen-content', markup=False, expand=True)
+	def on_mount(self):
+		self.ui = _TextualUI(self.app, self.query_one('#screen-content', Static))
+		self._prepare_input()
+	def on_screen_resume(self, event):
+		self._prepare_input()
+	def on_resize(self, event):
+		if hasattr(self, 'ui'):
+			self.ui.resize()
+			self._redraw()
+	def _redraw(self):
+		with self.ui.redraw(clean=not self.TRANSPARENT):
+			self.redraw(self.ui)
+	def _prepare_input(self):
+		if not self._ready and self.app.screen is self:
+			self._redraw()
+			if self.pre_action():
+				self._ready = True
+			else:
+				self._finish()
+	def pre_action(self):
+		return True
+	def nodelay(self):
+		return False
+	def accepts_raw_keys(self):
+		return False
+	def control_for_action(self, key, command, *args):
+		if self.accepts_raw_keys():
+			return key
+		return getattr(self, command)(*args)
+	def action_game(self, key, command, *args):
+		if self._ready:
+			self._dispatch(self.control_for_action(key, command, *args))
+	def on_key(self, event):
+		event.stop()
+		event.prevent_default()
+		if event.key == 'escape':
+			key = ESCAPE
+		elif event.character:
+			key = event.character
+		else:
+			key = '\x00'
+		self._dispatch(key if self.accepts_raw_keys() else None)
+	def _dispatch(self, control):
+		if not self._ready:
+			return
+		self._ready = False
+		new_screen = control if isinstance(control, Screen) else None
+		if new_screen:
+			control = None
+		result = self.action(control)
+		if new_screen:
+			if not result:
+				self.dismiss()
+			self.app.push_screen(new_screen)
+		elif not result:
+			self._finish()
+		elif self.is_mounted:
+			self._prepare_input()
+	def _finish(self):
+		if isinstance(self, MainGame):
+			self.app.exit()
+		else:
+			self.dismiss()
+	def action(self, control):
+		raise NotImplementedError()
+
+class GameScreen(GameScreenMixin, Screen):
+	pass
+
+class ModalGameScreen(GameScreenMixin, ModalScreen):
+	TRANSPARENT = True
+	SCREEN_CLASSES = 'game-screen modal-game-screen'
+
+class _TextualCursor(object):
+	def __init__(self, ui):
+		self.ui = ui
+	def move(self, x, y):
+		self.ui._cursor = Point(x, y)
+
+class _TextualUI(object):
+	def __init__(self, app, widget):
+		self.app = app
+		self.widget = widget
+		self._cursor = None
+		self.resize()
+	def resize(self):
+		width = max(80, self.widget.size.width)
+		height = max(25, self.widget.size.height)
+		self.screen = Matrix((width, height), ' ')
+		self._colors = {}
+	@contextmanager
+	def redraw(self, clean=False):
+		if clean:
+			self.screen.clear(' ')
+			self._colors.clear()
+		yield self
+		self.refresh()
+	def print_char(self, x, y, sprite, color=None):
+		if self.screen.valid((x, y)):
+			self.screen.set_cell((x, y), sprite)
+			self._colors[(x, y)] = color
+	def print_line(self, y, x, line, color=None):
+		for offset, char in enumerate(line):
+			self.print_char(x + offset, y, char, color)
+	def cursor(self, value=None):
+		if value is True:
+			self._cursor = Point(0, 0)
+		elif value is False:
+			self._cursor = None
+		elif value is None:
+			return _TextualCursor(self)
+		return self._cursor
+	def refresh(self):
+		text = Text(no_wrap=True, overflow='crop')
+		for y in range(self.screen.height):
+			for x in range(self.screen.width):
+				char = self.screen.cell((x, y))
+				style = self._colors.get((x, y))
+				if self._cursor == Point(x, y):
+					style = (style + ' reverse').strip() if style else 'reverse'
+				if style:
+					style = style.replace('bold_', 'bold ')
+				text.append(char, style=style or None)
+			if y + 1 < self.screen.height:
+				text.append('\n')
+		self.widget.update(text)
+
+class TextualApp(App):
+	CSS = 'Screen { overflow: hidden; } #app-root { width: 100%; height: 100%; } .game-screen > Static { width: 100%; height: 100%; } .modal-game-screen { align: left top; background: transparent; } .modal-game-screen > Static { background: transparent; }'
+	def __init__(self, main_screen):
+		super(TextualApp, self).__init__()
+		self.main_screen = main_screen
+	def compose(self):
+		yield Static('', id='app-root', markup=False, expand=True)
+	def check_action(self, action, parameters):
+		if action == 'quit':
+			return False
+		return super(TextualApp, self).check_action(action, parameters)
+	def on_mount(self):
+		self.push_screen(self.main_screen)
+		self.set_interval(0.1, self._tick)
+	def _tick(self):
+		screen = self.screen
+		if isinstance(screen, GameScreenMixin) and screen._ready and screen.nodelay():
+			screen._dispatch(None)
 
 DIRECTION = {
 		'h' : Direction.LEFT,
@@ -26,7 +193,7 @@ class Indicator(object):
 	and takes fixed width.
 	"""
 	def __init__(self, width, value_getter):
-		""" Value getter should take Mode as parameter
+		""" Value getter should take a screen as parameter
 		and return string value of specified width or less.
 		Result string will be padded automatically.
 		"""
@@ -54,15 +221,38 @@ class CaptionedIndicator(Indicator):
 		value = self.actual_value_getter(mode)
 		return '{0}{1}{2}'.format(self.caption, self.sep, str(value)) if value is not None else ''
 
-_MainKeys = clckwrkbdgr.tui.Keymapping()
-class MainGame(clckwrkbdgr.tui.Mode):
+class MainGame(GameScreen):
 	""" Main game mode: map, status line/panel, messages.
 	"""
-	Keys = _MainKeys
-	KEYMAPPING = _MainKeys
+	BINDINGS = [
+		game_binding('S', 'exit_game', 'Save and quit.'),
+		game_binding('o', 'start_autoexplore', 'Autoexplore.'),
+	] + [game_binding(key, 'move_in_direction', 'Move around.' if key == 'h' else '', 'hjklyubn' if key == 'h' else None, key) for key in DIRECTION] + [
+		game_binding('.', 'wait', 'Wait in-place / go to selected aim.'),
+		game_binding('g', 'grab_item', 'Grab item.'),
+		game_binding('?', 'help', 'Show this help.'),
+		game_binding('Q', 'suicide', 'Suicide (quit without saving).'),
+		game_binding('x', 'examine', 'Examine surroundings (cursor mode).'),
+		game_binding('>', 'descend', 'Descend/go down.'),
+		game_binding('<', 'ascend', 'Ascend/go up.'),
+		game_binding('~', 'god_mode', 'God mode options.'),
+		game_binding('i', 'show_inventory', 'Show inventory.'),
+		game_binding('d', 'drop_item', 'Drop item.'),
+		game_binding('e', 'consume', 'Consume item.'),
+		game_binding('w', 'wield', 'Wield item.'),
+		game_binding('U', 'unwield', 'Unwield item.'),
+		game_binding('W', 'wear', 'Wear item.'),
+		game_binding('T', 'take_off', 'Take item off.'),
+		game_binding('E', 'show_equipment', 'Show equipment.'),
+		game_binding('q', 'show_questlog', 'List current quests.'),
+		game_binding('C', 'chat', 'Chat with NPC.'),
+		game_binding('M', 'show_map', 'Show map.'),
+		game_binding('O', 'open_close_doors', 'Open/close nearby doors.'),
+	]
 	INDICATORS = [] # See .draw_status()
 
 	def __init__(self, game):
+		super(MainGame, self).__init__()
 		self.game = game
 		self.messages = []
 		self.aim = None
@@ -71,22 +261,16 @@ class MainGame(clckwrkbdgr.tui.Mode):
 
 	def nodelay(self):
 		return self.game.in_automovement()
-	def get_keymapping(self):
-		if self.messages:
-			return None
+	def accepts_raw_keys(self):
 		player = self.game.scene.get_player()
-		if not (player and player.is_alive()):
-			return None
-		if self.nodelay():
-			return None
-		return super(MainGame, self).get_keymapping()
+		return bool(self.messages or not (player and player.is_alive()) or self.nodelay())
 	def pre_action(self):
 		if not self.game.scene.get_player():
 			return False
 		self.game.perform_automovement()
 		return True
 	def action(self, control):
-		if isinstance(control, clckwrkbdgr.tui.Key):
+		if isinstance(control, str):
 			if self.messages:
 				return True
 			player = self.game.scene.get_player()
@@ -172,7 +356,7 @@ class MainGame(clckwrkbdgr.tui.Mode):
 		if not self.messages:
 			ui.print_line(pos.y, pos.x, " " * line_width)
 			return
-		to_remove, message_line = clckwrkbdgr.text.wrap_lines(self.messages, width=line_width, ellipsis="[...]", rjust_ellipsis=True)
+		to_remove, message_line = text.wrap_lines(self.messages, width=line_width, ellipsis="[...]", rjust_ellipsis=True)
 		if not to_remove:
 			del self.messages[:]
 		elif to_remove > 0:
@@ -202,16 +386,15 @@ class MainGame(clckwrkbdgr.tui.Mode):
 
 	# Actual controls.
 
-	@_MainKeys.bind('S')
 	def exit_game(self):
 		""" Save and quit. """
 		Log.debug('Exiting the game.')
 		return True
-	@_MainKeys.bind('o')
 	def start_autoexplore(self):
 		""" Autoexplore. """
 		self.game.automove()
-	@_MainKeys.bind(list('hjklyubn'), lambda key:DIRECTION[str(key)])
+	def move_in_direction(self, key):
+		return self.move_player(DIRECTION[key])
 	def move_player(self, direction):
 		""" Move around. """
 		Log.debug('Moving.')
@@ -221,7 +404,6 @@ class MainGame(clckwrkbdgr.tui.Mode):
 				self.aim = new_pos
 		else:
 			self.game.move_actor(self.game.scene.get_player(), direction)
-	@_MainKeys.bind('.')
 	def wait(self):
 		""" Wait in-place / go to selected aim. """
 		if self.aim:
@@ -229,45 +411,36 @@ class MainGame(clckwrkbdgr.tui.Mode):
 			self.aim = None
 		else:
 			self.game.wait(self.game.scene.get_player())
-	@_MainKeys.bind('g')
 	def grab_item(self):
 		""" Grab item. """
 		self.game.grab_item_here(self.game.scene.get_player())
-	@_MainKeys.bind('?')
 	def help(self):
 		""" Show this help. """
 		return HelpScreen()
-	@_MainKeys.bind('Q')
 	def suicide(self):
 		""" Suicide (quit without saving). """
 		Log.debug('Suicide.')
 		self.game.suicide(self.game.scene.get_player())
-	@_MainKeys.bind('x')
 	def examine(self):
 		""" Examine surroundings (cursor mode). """
 		if self.aim:
 			self.aim = None
 		else:
 			self.aim = self.game.scene.get_global_pos(self.game.scene.get_player())
-	@_MainKeys.bind('>')
 	def descend(self):
 		""" Descend/go down. """
 		if not self.aim:
 			self.game.descend(self.game.scene.get_player())
-	@_MainKeys.bind('<')
 	def ascend(self):
 		""" Ascend/go up. """
 		if not self.aim:
 			self.game.ascend(self.game.scene.get_player())
-	@_MainKeys.bind('~')
 	def god_mode(self):
 		""" God mode options. """
 		return GodModeMenu(self.game)
-	@_MainKeys.bind('i')
 	def show_inventory(self):
 		""" Show inventory. """
 		return Inventory(self.game.scene.get_player())
-	@_MainKeys.bind('d')
 	def drop_item(self):
 		""" Drop item. """
 		if not self.game.scene.get_player().inventory:
@@ -278,7 +451,6 @@ class MainGame(clckwrkbdgr.tui.Mode):
 				caption = "Select item to drop:",
 				on_select = self.game.drop_item
 			)
-	@_MainKeys.bind('e')
 	def consume(self):
 		""" Consume item. """
 		if not self.game.scene.get_player().inventory:
@@ -289,7 +461,6 @@ class MainGame(clckwrkbdgr.tui.Mode):
 				caption = "Select item to consume:",
 				on_select = self.game.consume_item,
 				)
-	@_MainKeys.bind('w')
 	def wield(self):
 		""" Wield item. """
 		if not self.game.scene.get_player().inventory:
@@ -300,11 +471,9 @@ class MainGame(clckwrkbdgr.tui.Mode):
 				caption = "Select item to wield:",
 				on_select = self.game.wield_item,
 				)
-	@_MainKeys.bind('U')
 	def unwield(self):
 		""" Unwield item. """
 		self.game.unwield_item(self.game.scene.get_player())
-	@_MainKeys.bind('W')
 	def wear(self):
 		""" Wear item. """
 		if not self.game.scene.get_player().inventory:
@@ -315,19 +484,15 @@ class MainGame(clckwrkbdgr.tui.Mode):
 				caption = "Select item to wear:",
 				on_select = self.game.wear_item,
 				)
-	@_MainKeys.bind('T')
 	def take_off(self):
 		""" Take item off. """
 		self.game.take_off_item(self.game.scene.get_player())
-	@_MainKeys.bind('E')
 	def show_equipment(self):
 		""" Show equipment. """
 		return Equipment(self.game, self.game.scene.get_player())
-	@_MainKeys.bind('q')
 	def show_questlog(self):
 		""" List current quests. """
 		return QuestLog(self.game.scene, list(self.game.scene.iter_active_quests()))
-	@_MainKeys.bind('C')
 	def chat(self):
 		""" Chat with NPC. """
 		npcs = self.game.get_respondents(self.game.scene.get_player())
@@ -336,27 +501,28 @@ class MainGame(clckwrkbdgr.tui.Mode):
 		def _chat_with_npc(npc):
 			prompt, on_yes, on_no = self.game.chat(self.game.scene.get_player(), npc)
 			if prompt:
-				return TradeDialogMode('"{0}" (y/n)'.format(prompt),
+				return TradeDialogScreen('"{0}" (y/n)'.format(prompt),
 							on_yes=on_yes, on_no=on_no)
 		if len(npcs) > 1:
-			return DirectionDialogMode(on_direction=_chat_with_npc)
+			return DirectionDialogScreen(on_direction=_chat_with_npc)
 		return _chat_with_npc(npcs[0])
-	@_MainKeys.bind('M')
 	def show_map(self):
 		""" Show map. """
 		return MapScreen(self.game.scene, self.get_viewport())
-	@_MainKeys.bind('O')
 	def open_close_doors(self):
 		""" Open/close nearby doors. """
 		self.game.toggle_nearby_doors(self.game.scene.get_player())
 
-class MapScreen(clckwrkbdgr.tui.Mode):
+class MapScreen(GameScreen):
 	""" Map of the surrounding area (if Scene allows). """
+	def accepts_raw_keys(self):
+		return True
 	def __init__(self, scene, size):
+		super(MapScreen, self).__init__()
 		self.scene = scene
-		self.size = size
+		self.viewport_size = size
 	def redraw(self, ui):
-		area_map = self.scene.make_map(self.size)
+		area_map = self.scene.make_map(self.viewport_size)
 		if not area_map:
 			ui.print_line(0, 0, 'No map for current location.')
 			ui.print_line(1, 0, '[Press Any Key...]')
@@ -370,24 +536,24 @@ class MapScreen(clckwrkbdgr.tui.Mode):
 	def action(self, control):
 		return False
 
-class HelpScreen(clckwrkbdgr.tui.Mode):
+class HelpScreen(GameScreen):
 	""" Main help screen with controls cheatsheet. """
+	def accepts_raw_keys(self):
+		return True
 	def redraw(self, ui):
-		for row, (_, binding) in enumerate(MainGame.Keys.list_all()):
-			if utils.is_collection(binding.key):
-				keys = ''.join(map(str, binding.key))
-			else:
-				keys = str(binding.key)
-			ui.print_line(row, 0, '{0} - {1}'.format(keys, binding.help))
-		ui.print_line(row + 1, 0, '[Press Any Key...]')
+		bindings = [binding for binding in MainGame.BINDINGS if binding.description]
+		bindings.sort(key=lambda binding: (0 if binding.key_display else 1, binding.key))
+		for row, binding in enumerate(bindings):
+			ui.print_line(row, 0, '{0} - {1}'.format(binding.key_display or binding.key, binding.description))
+		ui.print_line(len(bindings), 0, '[Press Any Key...]')
 	def action(self, control):
 		return False
 
-GodModeKeys = clckwrkbdgr.tui.Keymapping()
-class GodModeMenu(clckwrkbdgr.tui.Mode):
+class GodModeMenu(GameScreen):
 	""" God mode options. """
-	KEYMAPPING = GodModeKeys
+	BINDINGS = [game_binding('v', 'vision', 'See all.'), game_binding('c', 'noclip', 'Walk through walls.')]
 	def __init__(self, game):
+		super(GodModeMenu, self).__init__()
 		self.game = game
 		self.getters = {
 			'v': lambda: self.game.god.vision,
@@ -395,37 +561,35 @@ class GodModeMenu(clckwrkbdgr.tui.Mode):
 			}
 	def redraw(self, ui):
 		ui.print_line(0, 0, 'Select God option:')
-		for row, (_, binding) in enumerate(self.KEYMAPPING.list_all()):
+		for row, binding in enumerate(sorted(self.BINDINGS, key=lambda binding: binding.key)):
 			ui.print_line(1 + row, 0, '{0} - [{1}] - {2}'.format(
 				binding.key, 'X' if self.getters[binding.key]() else ' ',
-				binding.help
+				binding.description
 				))
 	def action(self, control):
 		return False
-	@GodModeKeys.bind('v')
 	def vision(self):
 		""" See all. """
 		self.game.god.toggle_vision()
 		self.game.fire_event(Events.GodModeSwitched('vision', self.game.god.vision))
-	@GodModeKeys.bind('c')
 	def noclip(self):
 		""" Walk through walls. """
 		self.game.god.toggle_noclip()
 		self.game.fire_event(Events.GodModeSwitched('noclip', self.game.god.noclip))
 
-InventoryKeys = clckwrkbdgr.tui.Keymapping()
-class Inventory(clckwrkbdgr.tui.Mode):
+class Inventory(GameScreen):
 	""" Inventory menu.
 	Supports prompting message.
 	"""
 	TRANSPARENT = False
-	KEYMAPPING = InventoryKeys
+	BINDINGS = [game_binding(key, 'select', '', None, key) for key in string.ascii_lowercase] + [game_binding('escape', 'close')]
 	def __init__(self, actor, caption=None, on_select=None):
 		""" Shows actor's inventory with optional prompt
 		and callable action upon selecting an item.
 		By default pressing any key will close the inventory view.
 		Selector should accept params: (actor, item).
 		"""
+		super(Inventory, self).__init__()
 		self.actor = actor
 		self.inventory = actor.inventory
 		self.prompt = caption or "Inventory:"
@@ -455,7 +619,6 @@ class Inventory(clckwrkbdgr.tui.Mode):
 				ui.print_line(index + 1, column * 40 + 6, '- {0}'.format(item.name))
 	def action(self, done):
 		return not done
-	@InventoryKeys.bind(list(string.ascii_lowercase), param=lambda key:str(key))
 	def select(self, param):
 		""" Select item and close inventory. """
 		if not self.on_select:
@@ -467,17 +630,16 @@ class Inventory(clckwrkbdgr.tui.Mode):
 		if not self.on_select(self.actor, self.inventory[index]):
 			return False
 		return True
-	@InventoryKeys.bind(clckwrkbdgr.tui.Key.ESCAPE)
 	def close(self):
 		""" Close by Escape. """
 		return True
 
-EquipmentKeys = clckwrkbdgr.tui.Keymapping()
-class Equipment(clckwrkbdgr.tui.Mode):
+class Equipment(GameScreen):
 	""" Equipment menu.
 	"""
-	KEYMAPPING = EquipmentKeys
+	BINDINGS = [game_binding('a', 'wield'), game_binding('b', 'wear'), game_binding('escape', 'close')]
 	def __init__(self, game, actor):
+		super(Equipment, self).__init__()
 		self.game = game
 		self.actor = actor
 		self.done = False
@@ -492,7 +654,6 @@ class Equipment(clckwrkbdgr.tui.Mode):
 		ui.print_line(1, 0, 'wearing  [b] - {0}'.format(wearing))
 	def action(self, done):
 		return not (done or self.done)
-	@EquipmentKeys.bind('a')
 	def wield(self):
 		""" Wield or unwield item. """
 		if self.actor.wielding:
@@ -504,7 +665,6 @@ class Equipment(clckwrkbdgr.tui.Mode):
 				caption = "Select item to wield:",
 				on_select = self.game.wield_item,
 				)
-	@EquipmentKeys.bind('b')
 	def wear(self):
 		""" Wear or take off item. """
 		if self.actor.wearing:
@@ -516,41 +676,42 @@ class Equipment(clckwrkbdgr.tui.Mode):
 				caption = "Select item to wear:",
 				on_select = self.game.wear_item,
 				)
-	@EquipmentKeys.bind(clckwrkbdgr.tui.Key.ESCAPE)
 	def close(self):
 		""" Close by Escape. """
 		return True
 
-DirectionKeys = clckwrkbdgr.tui.Keymapping()
-class DirectionDialogMode(clckwrkbdgr.tui.Mode):
+class DirectionDialogScreen(ModalGameScreen):
 	""" User prompt to pick direction in case where there are
 	multiple options for some action.
 	"""
 	TRANSPARENT = True
-	KEYMAPPING = DirectionKeys
+	BINDINGS = [game_binding(key, 'choose_direction_key', '', None, key) for key in DIRECTION]
 	def __init__(self, on_direction=None):
+		super(DirectionDialogScreen, self).__init__()
 		self.on_direction = on_direction
 	def redraw(self, ui):
 		ui.print_line(24, 0, " " * 80)
 		ui.print_line(24, 0, "Too crowded. Chat in which direction?")
-	@DirectionKeys.bind(list(DIRECTION.keys()), lambda key:DIRECTION[str(key)])
+	def choose_direction_key(self, key):
+		return self.choose_direction(DIRECTION[key])
 	def choose_direction(self, direction):
 		return self.on_direction(direction) if self.on_direction else False
 	def action(self, control):
 		return False
 
-DialogKeys = clckwrkbdgr.tui.Keymapping()
-DialogKeys.map(list('yY'), True)
-class TradeDialogMode(clckwrkbdgr.tui.Mode):
+class TradeDialogScreen(ModalGameScreen):
 	TRANSPARENT = True
-	KEYMAPPING = DialogKeys
+	BINDINGS = [game_binding(key, 'accept') for key in 'yY']
 	def __init__(self, question, on_yes=None, on_no=None):
+		super(TradeDialogScreen, self).__init__()
 		self.question = question
 		self.on_yes = on_yes
 		self.on_no = on_no
 	def redraw(self, ui):
 		ui.print_line(24, 0, " " * 80)
 		ui.print_line(24, 0, self.question)
+	def accept(self):
+		return True
 	def action(self, control):
 		if control:
 			if self.on_yes:
@@ -559,11 +720,11 @@ class TradeDialogMode(clckwrkbdgr.tui.Mode):
 			if self.on_no:
 				self.on_no()
 
-QuestLogKeys = clckwrkbdgr.tui.Keymapping()
-class QuestLog(clckwrkbdgr.tui.Mode):
+class QuestLog(GameScreen):
 	TRANSPARENT = False
-	KEYMAPPING = QuestLogKeys
+	BINDINGS = [game_binding('escape', 'close')]
 	def __init__(self, scene, quests):
+		super(QuestLog, self).__init__()
 		self.scene = scene
 		self.quests = quests
 	def redraw(self, ui):
@@ -579,7 +740,6 @@ class QuestLog(clckwrkbdgr.tui.Mode):
 				))
 	def action(self, done):
 		return not done
-	@QuestLogKeys.bind(clckwrkbdgr.tui.Key.ESCAPE)
 	def close(self):
 		""" Close by Escape. """
 		return True

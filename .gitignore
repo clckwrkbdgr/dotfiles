@@ -206,3 +206,5 @@ cataclysm-dda/debug.log
 # Copilot.
 github-copilot/auth.db
 github-copilot/versions.json
+# Visual Studio session data
+/.vs/

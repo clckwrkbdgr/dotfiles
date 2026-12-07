@@ -1,6 +1,7 @@
 # setup
 vintage
 six
+textual
 bs4
 termcolor
 click

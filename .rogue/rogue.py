@@ -3,7 +3,6 @@ import clckwrkbdgr.logging
 Log = logging.getLogger('rogue')
 from clckwrkbdgr import xdg
 import clckwrkbdgr.serialize.stream
-import clckwrkbdgr.tui
 from src.engine import builders, scene
 from src.engine import events, auto, vision
 from hud import *
@@ -38,10 +37,8 @@ def cli(debug=False, logfile=None, use_gui=False):
 			loop = tkui.ModeLoop(ui)
 			loop.run(main_game)
 	else:
-		with clckwrkbdgr.tui.Curses() as ui:
-			main_game = MainGame(game)
-			loop = clckwrkbdgr.tui.ModeLoop(ui)
-			loop.run(main_game)
+		from src.engine.ui import TextualApp
+		TextualApp(MainGame(game)).run()
 	if game.is_finished():
 		savefile.unlink()
 	else:

@@ -10,7 +10,7 @@ rc=$((rc+$?))
 
 if git diff --cached --name-only | grep -q '^.rogue/'; then
 if pushd .rogue >/dev/null; then
-	unittest -q
+	unittest -q -p py3 -p bash -p html # TODO option to exclude --platform py2
 	rc=$((rc+$?))
 	popd >/dev/null
 fi
