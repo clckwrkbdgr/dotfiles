@@ -258,12 +258,12 @@
 			],
 			"skinnable": false,
 			"softDisabled": false,
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/4797143/tampermonkey-5.5.0.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5362658/tampermonkey-5.5.1.xpi",
 			"strictCompatibility": true,
 			"syncGUID": "{b4859d9e-382d-4b64-942d-4425869d3700}",
 			"type": "extension",
 			"userDisabled": false,
-			"version": "5.5.0",
+			"version": "5.5.1",
 			"visible": true
 		},
 		{

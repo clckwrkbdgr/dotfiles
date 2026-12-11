@@ -14,9 +14,9 @@
 			"homepageURL": "https://tampermonkey.net",
 			"id": "firefox@tampermonkey.net",
 			"name": "Tampermonkey",
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/4797143/tampermonkey-5.5.0.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5362658/tampermonkey-5.5.1.xpi",
 			"type": "extension",
-			"version": "5.5.0"
+			"version": "5.5.1"
 		},
 		{
 			"amoListingURL": "https://addons.mozilla.org/en-US/firefox/addon/ghosttext/",
