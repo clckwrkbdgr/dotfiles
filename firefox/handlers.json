@@ -403,7 +403,8 @@
             "extensions": [
                 "html",
                 "htm",
-                "shtml"
+                "shtml",
+                "ehtml"
             ]
         },
         "text/javascript": {
