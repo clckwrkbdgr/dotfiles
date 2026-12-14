@@ -32,9 +32,9 @@
 			"homepageURL": "https://www.soeren-hentzschel.at/firefox-webextensions/new-tab-override/",
 			"id": "newtaboverride@agenedia.com",
 			"name": "New Tab Override",
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/4907726/new_tab_override-19.0.0.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5397260/new_tab_override-20.0.0.xpi",
 			"type": "extension",
-			"version": "19.0.0"
+			"version": "20.0.0"
 		},
 		{
 			"amoListingURL": "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/",

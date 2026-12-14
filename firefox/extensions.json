@@ -374,12 +374,12 @@
 			],
 			"skinnable": false,
 			"softDisabled": false,
-			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/4907726/new_tab_override-19.0.0.xpi",
+			"sourceURI": "https://addons.mozilla.org/firefox/downloads/file/5397260/new_tab_override-20.0.0.xpi",
 			"strictCompatibility": true,
 			"syncGUID": "{a58126d8-aa5c-4537-9835-007fcebbed9b}",
 			"type": "extension",
 			"userDisabled": false,
-			"version": "19.0.0",
+			"version": "20.0.0",
 			"visible": true
 		},
 		{
