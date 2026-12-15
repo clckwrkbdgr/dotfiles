@@ -53,6 +53,7 @@ Equalizer_SaveState = no
 FastDir1 = ${HOME}
 FastDir2 = ${HOME}
 FastDir3 = ${HOME}
+FastDir4 = ${HOME}
 MusicDir = ${FastDir1}
 
 TagsCacheSize		= 256
