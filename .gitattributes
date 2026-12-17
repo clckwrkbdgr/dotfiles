@@ -381,6 +381,7 @@ lib/test/test_zipdump.bash caps=work
 lib/unittest.bash caps=work
 lib/utils.bash caps=work
 lib/utils.sh caps=work
+lib/firefox.bash caps=work
 lib/windowmanager.bash caps=work
 lib/workstation.sh caps=work
 lib/xdg.bash caps=work

@@ -1,9 +1,6 @@
 #!/bin/bash
-. "$XDG_CONFIG_HOME/lib/windowmanager.bash"
+. "$XDG_CONFIG_HOME/lib/firefox.bash"
 . "$XDG_CONFIG_HOME/lib/click.bash"
-
-browser=${firefox_binary:-/usr/bin/firefox-esr}
-pnames="${firefox_pnames:-firefox-esr x-www-browser iceweasel}"
 
 clean_deprecated_profile_folder()
 {
@@ -28,10 +25,7 @@ cli() {
 	fi
 
 	if [ -n "${CLICK_ARGS[ensure_instance]}" ]; then
-		if ! processes_by_names $pnames | grep -q '.'; then
-			return 1
-		fi
-		if [ -f "$XRE_PROFILE_PATH/.startup-incomplete" ]; then
+		if ! firefox_is_started; then
 			return 1
 		fi
 	fi
@@ -43,6 +37,11 @@ cli() {
 	fi
 
 	clean_deprecated_profile_folder &
+
+	RUN_LOG_FILE="${XDG_STATE_HOME:-$HOME/.state}/firefox/runs.log"
+	echo "$(date) $@" >>"$RUN_LOG_FILE"
+	pstree -sap "$$" >>"$RUN_LOG_FILE"
+	truncate_logfile "$RUN_LOG_FILE" 1000
 
 	for f in "${CLICK_NARGS[@]}"; do
 		if [ -f "$f" ]; then
@@ -58,11 +57,6 @@ cli() {
 		echo "${f}" | sed 's/\r//g'
 	done | xargs -d '\n' $browser --
 }
-
-RUN_LOG_FILE="${XDG_STATE_HOME:-$HOME/.state}/firefox/runs.log"
-echo "$(date) $@" >>"$RUN_LOG_FILE"
-pstree -sap "$$" >>"$RUN_LOG_FILE"
-truncate_logfile "$RUN_LOG_FILE" 1000
 
 click::run "$@"
 
